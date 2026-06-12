@@ -7,13 +7,17 @@ Usage:
   python statcast_pull.py --player "Julio Rodriguez" --type batter --days 30 --vs RHP
   python statcast_pull.py --player "Zack Littell"    --type pitcher --starts 5
   python statcast_pull.py --player-id 592450         --type batter  --days 30
+  python statcast_pull.py --player "Aaron Judge"     --type batter  --days 30 --csv
+  python statcast_pull.py --player "Zack Littell"    --type pitcher --starts 5 --csv --out littell.csv
 """
 
 import argparse
+import csv
 import sys
 import unicodedata
 import warnings
 from datetime import date, timedelta
+from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
@@ -207,8 +211,83 @@ def _print_batter_block(stats: dict, title: str) -> None:
     print(f"  {'─' * W}")
 
 
+# ── CSV helpers ───────────────────────────────────────────────────────────────
+
+def _r(v, dec: int = 3):
+    """Round float for CSV output; return empty string for NaN/None."""
+    if v is None or (isinstance(v, float) and (np.isnan(v) or np.isinf(v))):
+        return ""
+    return round(float(v), dec)
+
+
+def _batter_csv_row(stats: dict, player: str, mlbam_id: int,
+                    window_start: str, window_end: str, days: int,
+                    split: str) -> dict:
+    return {
+        "player":          player,
+        "mlbam_id":        mlbam_id,
+        "window_start":    window_start,
+        "window_end":      window_end,
+        "days":            days,
+        "split":           split,
+        "pa":              stats.get("pa", ""),
+        "ab":              stats.get("ab", ""),
+        "bbe":             stats.get("bbe", ""),
+        "hr":              stats.get("hr", ""),
+        "avg":             _r(stats.get("avg"), 3),
+        "slg":             _r(stats.get("slg"), 3),
+        "iso":             _r(stats.get("iso"), 3),
+        "woba":            _r(stats.get("woba"), 3),
+        "xwoba":           _r(stats.get("xwoba"), 3),
+        "barrel_pct":      _r(stats.get("barrel_pct"), 1),
+        "hard_hit_pct":    _r(stats.get("hard_hit_pct"), 1),
+        "sweet_spot_pct":  _r(stats.get("sweet_spot_pct"), 1),
+        "avg_ev":          _r(stats.get("avg_ev"), 1),
+        "max_ev":          _r(stats.get("max_ev"), 1),
+        "small_sample":    "YES" if stats.get("pa", 0) < MIN_PA else "",
+    }
+
+
+def _write_csv(rows: list, path: str, fieldnames: list) -> None:
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"\n  CSV written → {path}")
+
+
+# Batter CSV column order
+_BATTER_FIELDS = [
+    "player", "mlbam_id", "window_start", "window_end", "days", "split",
+    "pa", "ab", "bbe", "hr", "avg", "slg", "iso", "woba", "xwoba",
+    "barrel_pct", "hard_hit_pct", "sweet_spot_pct", "avg_ev", "max_ev",
+    "small_sample",
+]
+
+# Pitcher per-start CSV column order
+_PITCHER_START_FIELDS = [
+    "player", "mlbam_id", "window_start", "window_end", "num_starts",
+    "section", "date", "ip", "ip_outs", "hr", "bbe",
+    "barrel_pct", "hard_hit_pct", "avg_la", "avg_ev",
+]
+
+# Pitcher summary + arsenal CSV column order
+_PITCHER_SUMMARY_FIELDS = [
+    "player", "mlbam_id", "window_start", "window_end", "num_starts",
+    "section",
+    "total_ip", "total_hr", "hr9",
+    "bbe", "barrel_pct_allowed", "hard_hit_pct_allowed",
+    "avg_ev_against", "avg_la_against", "xwoba_against",
+]
+
+_PITCHER_ARSENAL_FIELDS = [
+    "player", "mlbam_id", "window_start", "window_end", "num_starts",
+    "section", "pitch_type", "usage_pct", "n_pitches", "bbe", "hard_hit_pct",
+]
+
+
 def batter_report(player_name: str, days: int = 30, vs_hand: str = None,
-                  player_id: int = None) -> None:
+                  player_id: int = None, csv_out: str = None) -> None:
     start_dt, end_dt = _date_range(days)
     mlbam_id, display = lookup_player(player_name, player_id)
 
@@ -227,23 +306,42 @@ def batter_report(player_name: str, days: int = 30, vs_hand: str = None,
         print("  WARNING: No data returned.  Check player name and date range.")
         return
 
+    csv_rows = []
+
     if vs_hand:
         stats = _batter_stats(df, vs_hand)
         label = f"vs {'LHP' if vs_hand == 'L' else 'RHP'}  ({stats.get('pa', 0)} PA)"
         _print_batter_block(stats, label)
+        if csv_out:
+            csv_rows.append(_batter_csv_row(
+                stats, display, mlbam_id, start_dt, end_dt, days,
+                f"vs_{'LHP' if vs_hand == 'L' else 'RHP'}"
+            ))
     else:
         overall = _batter_stats(df)
         _print_batter_block(overall, f"Overall  ({overall.get('pa', 0)} PA)")
+        if csv_out:
+            csv_rows.append(_batter_csv_row(
+                overall, display, mlbam_id, start_dt, end_dt, days, "Overall"
+            ))
         for hand, label in [("R", "vs RHP"), ("L", "vs LHP")]:
             split = _batter_stats(df, hand)
             if split.get("pa", 0) > 0:
                 _print_batter_block(split, f"{label}  ({split.get('pa', 0)} PA)")
+                if csv_out:
+                    csv_rows.append(_batter_csv_row(
+                        split, display, mlbam_id, start_dt, end_dt, days,
+                        f"vs_{'RHP' if hand == 'R' else 'LHP'}"
+                    ))
+
+    if csv_out and csv_rows:
+        _write_csv(csv_rows, csv_out, _BATTER_FIELDS)
 
 
 # ── Pitcher ────────────────────────────────────────────────────────────────────
 
 def pitcher_report(player_name: str, num_starts: int = 5,
-                   player_id: int = None) -> None:
+                   player_id: int = None, csv_out: str = None) -> None:
     days_back = max(num_starts * 8 + 14, 50)
     start_dt, _ = _date_range(days_back)
     end_dt = date.today().strftime("%Y-%m-%d")
@@ -293,6 +391,7 @@ def pitcher_report(player_name: str, num_starts: int = 5,
     print(f"  {'─' * W}")
 
     total_outs, total_hr = 0, 0
+    start_csv_rows = []
 
     start_order = sorted(game_pks, key=lambda g: game_dates[g])
     for gk in start_order:
@@ -321,6 +420,15 @@ def pitcher_report(player_name: str, num_starts: int = 5,
             f" {_fmt(barrel_g, 1, '%'):>9} {_fmt(hh_g, 1, '%'):>7}"
             f" {_fmt(la_g, 1, '°'):>8} {_fmt(ev_g, 1):>8}"
         )
+        start_csv_rows.append({
+            "player": display, "mlbam_id": mlbam_id,
+            "window_start": win_start, "window_end": win_end,
+            "num_starts": actual, "section": "per_start",
+            "date": gdate, "ip": _ip_str(outs), "ip_outs": outs,
+            "hr": hr_g, "bbe": bbe_g,
+            "barrel_pct": _r(barrel_g, 1), "hard_hit_pct": _r(hh_g, 1),
+            "avg_la": _r(la_g, 1), "avg_ev": _r(ev_g, 1),
+        })
 
     # Totals / averages row
     b_all = (
@@ -387,6 +495,56 @@ def pitcher_report(player_name: str, num_starts: int = 5,
                 )
             print(f"  {'─' * 50}")
 
+    # ── CSV output ───────────────────────────────────────────────────────────
+    if csv_out:
+        # Sheet 1: per-start rows
+        _write_csv(start_csv_rows, csv_out, _PITCHER_START_FIELDS)
+
+        # Sheet 2: summary (append suffix)
+        p = Path(csv_out)
+        summary_path = str(p.with_stem(p.stem + "_summary"))
+        xwoba_against = ""
+        if "estimated_woba_using_speedangle" in df_w.columns:
+            xw = df_w["estimated_woba_using_speedangle"].dropna()
+            xwoba_against = _r(float(xw.mean()), 3) if len(xw) else ""
+        _write_csv([{
+            "player": display, "mlbam_id": mlbam_id,
+            "window_start": win_start, "window_end": win_end,
+            "num_starts": actual, "section": "summary",
+            "total_ip": _ip_str(total_outs), "total_hr": total_hr,
+            "hr9": _r(total_hr / max(total_outs / 3, 0.01) * 9, 2),
+            "bbe": bbe_all,
+            "barrel_pct_allowed": _r(barrel_all, 1),
+            "hard_hit_pct_allowed": _r(hh_all, 1),
+            "avg_ev_against": _r(ev_all, 1),
+            "avg_la_against": _r(la_all, 1),
+            "xwoba_against": xwoba_against,
+        }], summary_path, _PITCHER_SUMMARY_FIELDS)
+
+        # Sheet 3: arsenal (append suffix)
+        arsenal_path = str(p.with_stem(p.stem + "_arsenal"))
+        arsenal_rows = []
+        if "pitch_type" in df_w.columns:
+            pt_df = df_w[df_w["pitch_type"].notna()]
+            total_p = len(pt_df)
+            for ptype, grp in sorted(
+                pt_df.groupby("pitch_type"), key=lambda x: -len(x[1])
+            ):
+                b_p = grp[grp["launch_speed"].notna()]
+                bbe_p = len(b_p)
+                hh_p = (b_p["launch_speed"] >= 95).sum() / bbe_p * 100 if bbe_p else np.nan
+                arsenal_rows.append({
+                    "player": display, "mlbam_id": mlbam_id,
+                    "window_start": win_start, "window_end": win_end,
+                    "num_starts": actual, "section": "arsenal",
+                    "pitch_type": ptype,
+                    "usage_pct": _r(len(grp) / total_p * 100, 1),
+                    "n_pitches": len(grp), "bbe": bbe_p,
+                    "hard_hit_pct": _r(hh_p, 1),
+                })
+        if arsenal_rows:
+            _write_csv(arsenal_rows, arsenal_path, _PITCHER_ARSENAL_FIELDS)
+
     print()
 
 
@@ -417,6 +575,10 @@ Examples:
                         help="Last N starts (pitcher; default 5)")
     parser.add_argument("--vs",        choices=["LHP", "RHP", "L", "R"], default=None,
                         help="Filter batter stats by pitcher handedness")
+    parser.add_argument("--csv",       action="store_true",
+                        help="Also write results to a CSV file")
+    parser.add_argument("--out",       default=None,
+                        help="CSV output path (default: auto-named from player + date)")
     args = parser.parse_args()
 
     if not args.player and not args.player_id:
@@ -425,13 +587,23 @@ Examples:
     vs_hand = args.vs[0].upper() if args.vs else None
     name = args.player or f"ID:{args.player_id}"
 
+    csv_path = None
+    if args.csv:
+        if args.out:
+            csv_path = args.out
+        else:
+            slug = (name.lower().replace(" ", "_").replace(":", "") +
+                    "_" + args.type + "_" + date.today().strftime("%Y%m%d"))
+            csv_path = slug + ".csv"
+
     if args.type == "batter":
         batter_report(name, days=args.days, vs_hand=vs_hand,
-                      player_id=args.player_id)
+                      player_id=args.player_id, csv_out=csv_path)
     else:
         if vs_hand:
             print("NOTE: --vs is only applicable for batters.  Ignoring.")
-        pitcher_report(name, num_starts=args.starts, player_id=args.player_id)
+        pitcher_report(name, num_starts=args.starts,
+                       player_id=args.player_id, csv_out=csv_path)
 
 
 if __name__ == "__main__":
