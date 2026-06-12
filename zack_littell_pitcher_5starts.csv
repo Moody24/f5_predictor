@@ -1,0 +1,6 @@
+player,mlbam_id,window_start,window_end,num_starts,section,date,ip,ip_outs,hr,bbe,barrel_pct,hard_hit_pct,avg_la,avg_ev
+Zack Littell,641793,2026-05-15,2026-06-06,5,per_start,2026-05-15,5.0,15,0,14,21.4,78.6,24.7,96.4
+Zack Littell,641793,2026-05-15,2026-06-06,5,per_start,2026-05-20,5.0,15,1,17,17.6,41.2,35.1,91.4
+Zack Littell,641793,2026-05-15,2026-06-06,5,per_start,2026-05-25,6.2,20,0,18,0.0,27.8,20.5,90.3
+Zack Littell,641793,2026-05-15,2026-06-06,5,per_start,2026-05-31,5.2,17,0,17,0.0,23.5,8.8,84.0
+Zack Littell,641793,2026-05-15,2026-06-06,5,per_start,2026-06-06,5.0,15,0,13,0.0,46.2,16.5,91.2

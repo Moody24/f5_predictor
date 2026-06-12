@@ -1,0 +1,4 @@
+player,mlbam_id,window_start,window_end,days,split,pa,ab,bbe,hr,avg,slg,iso,woba,xwoba,barrel_pct,hard_hit_pct,sweet_spot_pct,avg_ev,max_ev,small_sample
+Julio Rodríguez,677594,2026-05-13,2026-06-12,30,Overall,122,112,93,6,0.232,0.446,0.214,0.316,0.357,9.7,49.5,32.3,91.9,114.6,
+Julio Rodríguez,677594,2026-05-13,2026-06-12,30,vs_RHP,90,82,65,4,0.22,0.415,0.195,0.3,0.333,9.2,44.6,33.8,91.3,114.6,
+Julio Rodríguez,677594,2026-05-13,2026-06-12,30,vs_LHP,32,30,28,2,0.267,0.533,0.267,0.361,0.424,10.7,60.7,28.6,93.3,113.0,

@@ -1,0 +1,4 @@
+player,mlbam_id,window_start,window_end,days,split,pa,ab,bbe,hr,avg,slg,iso,woba,xwoba,barrel_pct,hard_hit_pct,sweet_spot_pct,avg_ev,max_ev,small_sample
+Aaron Judge,592450,2026-05-13,2026-06-12,30,Overall,71,61,44,1,0.18,0.279,0.098,0.251,0.343,13.6,59.1,25.0,94.6,112.1,
+Aaron Judge,592450,2026-05-13,2026-06-12,30,vs_RHP,54,46,34,1,0.152,0.261,0.109,0.244,0.378,17.6,61.8,26.5,95.2,112.1,
+Aaron Judge,592450,2026-05-13,2026-06-12,30,vs_LHP,17,15,10,0,0.267,0.333,0.067,0.271,0.237,0.0,50.0,20.0,92.3,109.6,
